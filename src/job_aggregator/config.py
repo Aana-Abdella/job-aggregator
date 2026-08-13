@@ -66,16 +66,14 @@ class Settings(BaseSettings):
         return self.app_env.casefold() in {"production", "staging"}
 
     def validate_for(self, command: str) -> None:
-        if self.is_deployed:
+        if command == "api" and self.is_deployed:
             if not self.redis_url:
                 raise ValueError("REDIS_URL is required outside development")
             if not self.api_admin_token or len(self.api_admin_token) < 32:
                 raise ValueError("API_ADMIN_TOKEN must contain at least 32 characters")
-        if (
-            command in {"bot", "worker"}
-            and not self.telegram_dry_run
-            and not self.telegram_bot_token
-        ):
+        if command == "bot" and not self.telegram_bot_token:
+            raise ValueError("TELEGRAM_BOT_TOKEN is required for the Telegram bot")
+        if command == "worker" and not self.telegram_dry_run and not self.telegram_bot_token:
             raise ValueError("TELEGRAM_BOT_TOKEN is required for live Telegram delivery")
         if command == "worker" and not self.telegram_dry_run and not self.telegram_channel_id:
             raise ValueError("TELEGRAM_CHANNEL_ID is required for live channel delivery")
