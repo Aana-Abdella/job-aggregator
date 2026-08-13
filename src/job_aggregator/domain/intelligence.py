@@ -14,8 +14,8 @@ class SkillDefinition:
     categories: tuple[str, ...]
 
 
-# Seed data moves to PostgreSQL in the persistence layer; this small bootstrap catalog
-# makes deterministic processing useful before admin-managed taxonomy is enabled.
+# The persistence bootstrap mirrors this catalog into PostgreSQL. Keeping deterministic
+# extraction here makes processing useful before admin-managed taxonomy is enabled.
 SKILLS = (
     SkillDefinition(
         "JavaScript", ("javascript",), ("frontend-development", "full-stack-development")
@@ -26,21 +26,35 @@ SKILLS = (
     SkillDefinition(
         "Python", ("python",), ("backend-development", "data-science", "machine-learning")
     ),
+    SkillDefinition("Java", ("java",), ("backend-development",)),
+    SkillDefinition("Go", ("golang", "go"), ("backend-development",)),
+    SkillDefinition("Rust", ("rust",), ("backend-development",)),
+    SkillDefinition("PHP", ("php",), ("backend-development",)),
+    SkillDefinition("C#", ("c#", "c sharp"), ("backend-development",)),
     SkillDefinition(
         "React", ("react", "react.js", "reactjs", "react js"), ("frontend-development",)
     ),
     SkillDefinition("Next.js", ("next.js", "nextjs", "next js"), ("frontend-development",)),
     SkillDefinition("Vue", ("vue", "vue.js", "vuejs"), ("frontend-development",)),
     SkillDefinition("Angular", ("angular",), ("frontend-development",)),
+    SkillDefinition("Svelte", ("svelte",), ("frontend-development",)),
     SkillDefinition("Tailwind CSS", ("tailwind", "tailwind css"), ("frontend-development",)),
     SkillDefinition("Node.js", ("node.js", "nodejs", "node js"), ("backend-development",)),
+    SkillDefinition("Express", ("express", "express.js", "expressjs"), ("backend-development",)),
+    SkillDefinition("NestJS", ("nestjs", "nest.js", "nest js"), ("backend-development",)),
     SkillDefinition("Django", ("django",), ("backend-development",)),
     SkillDefinition("FastAPI", ("fastapi",), ("backend-development",)),
+    SkillDefinition("Spring Boot", ("spring boot", "springboot"), ("backend-development",)),
     SkillDefinition("PostgreSQL", ("postgresql", "postgres"), ("backend-development",)),
+    SkillDefinition("MySQL", ("mysql",), ("backend-development",)),
     SkillDefinition("MongoDB", ("mongodb",), ("backend-development",)),
+    SkillDefinition("Redis", ("redis",), ("backend-development", "devops")),
     SkillDefinition("Docker", ("docker",), ("devops",)),
     SkillDefinition("Kubernetes", ("kubernetes", "k8s"), ("devops", "cloud")),
     SkillDefinition("AWS", ("aws", "amazon web services"), ("cloud", "devops")),
+    SkillDefinition("Azure", ("azure", "microsoft azure"), ("cloud", "devops")),
+    SkillDefinition("GCP", ("gcp", "google cloud platform"), ("cloud", "devops")),
+    SkillDefinition("GitHub Actions", ("github actions",), ("devops",)),
     SkillDefinition("Terraform", ("terraform",), ("devops", "cloud")),
     SkillDefinition("Git", ("git",), ()),
     SkillDefinition(
@@ -48,9 +62,17 @@ SKILLS = (
     ),
     SkillDefinition("TensorFlow", ("tensorflow",), ("machine-learning",)),
     SkillDefinition("OpenAI", ("openai",), ("ai",)),
+    SkillDefinition("Gemini", ("gemini", "google gemini"), ("ai",)),
+    SkillDefinition("Claude", ("claude", "anthropic claude"), ("ai",)),
     SkillDefinition("LangChain", ("langchain",), ("ai",)),
+    SkillDefinition("LlamaIndex", ("llamaindex", "llama index"), ("ai",)),
+    SkillDefinition("Ollama", ("ollama",), ("ai",)),
     SkillDefinition("Solidity", ("solidity",), ("blockchain", "web3")),
-    SkillDefinition("Ethereum", ("ethereum", "evm"), ("blockchain", "web3")),
+    SkillDefinition("Ethereum", ("ethereum",), ("blockchain", "web3")),
+    SkillDefinition("EVM", ("evm", "ethereum virtual machine"), ("blockchain", "web3")),
+    SkillDefinition("Wagmi", ("wagmi",), ("web3",)),
+    SkillDefinition("Viem", ("viem",), ("web3",)),
+    SkillDefinition("Foundry", ("foundry",), ("blockchain", "web3")),
 )
 
 PREFERRED_HEADINGS = re.compile(r"\b(nice to have|preferred|bonus|desirable|a plus)\b", re.I)
@@ -96,11 +118,17 @@ def classify_category(title: str, skills: list[SkillMatch], source_category: str
         ("full-stack-development", ("full stack", "full-stack", "fullstack")),
         ("frontend-development", ("frontend", "front-end", "front end")),
         ("backend-development", ("backend", "back-end", "back end")),
+        ("cybersecurity", ("cybersecurity", "cyber security", "infosec")),
+        ("product-management", ("product manager", "product management", "product owner")),
+        ("technical-support", ("technical support", "support engineer", "help desk", "helpdesk")),
+        ("freelance", ("freelance", "freelancer")),
         ("web3", ("web3",)),
         ("blockchain", ("blockchain", "solidity")),
+        ("ai", ("artificial intelligence", "ai engineer", "generative ai", "llm engineer")),
         ("machine-learning", ("machine learning", "ml engineer")),
         ("data-science", ("data scientist", "data science")),
         ("devops", ("devops", "site reliability", "sre")),
+        ("cloud", ("cloud engineer", "cloud architect")),
         ("mobile-development", ("mobile", "android", "ios")),
         ("ui-ux", ("ui/ux", "ux designer", "product designer")),
         ("qa-testing", ("quality assurance", "qa engineer", "test engineer")),
@@ -124,6 +152,7 @@ def classify_category(title: str, skills: list[SkillMatch], source_category: str
         "cloud",
         "ai",
         "machine-learning",
+        "data-science",
         "web3",
         "blockchain",
     ):

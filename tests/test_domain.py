@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from job_aggregator.application.processor import process_raw_job
+from job_aggregator.domain.intelligence import SKILLS, classify_category, extract_skills
 from job_aggregator.domain.models import DuplicateDecision, RawJob
 from job_aggregator.domain.normalization import canonicalize_url, parse_salary
 from job_aggregator.domain.policies import ExistingIdentity, detect_duplicate
@@ -70,3 +71,69 @@ def test_probable_duplicate_is_not_exact() -> None:
     )
     result = detect_duplicate(job, existing)
     assert result.decision == DuplicateDecision.PROBABLE
+
+
+def test_initial_skill_taxonomy_covers_requested_technology_groups() -> None:
+    expected = {
+        "JavaScript",
+        "TypeScript",
+        "Python",
+        "Java",
+        "Go",
+        "Rust",
+        "PHP",
+        "C#",
+        "React",
+        "Next.js",
+        "Vue",
+        "Angular",
+        "Svelte",
+        "Tailwind CSS",
+        "Node.js",
+        "Express",
+        "NestJS",
+        "FastAPI",
+        "Django",
+        "Spring Boot",
+        "PostgreSQL",
+        "MySQL",
+        "MongoDB",
+        "Redis",
+        "Docker",
+        "Kubernetes",
+        "AWS",
+        "Azure",
+        "GCP",
+        "GitHub Actions",
+        "Terraform",
+        "OpenAI",
+        "Gemini",
+        "Claude",
+        "LangChain",
+        "LlamaIndex",
+        "Ollama",
+        "Solidity",
+        "Ethereum",
+        "EVM",
+        "Wagmi",
+        "Viem",
+        "Foundry",
+    }
+    assert expected <= {skill.canonical for skill in SKILLS}
+
+
+def test_skill_aliases_and_initial_category_titles_are_classified() -> None:
+    matches = extract_skills(
+        "Requirements\n- Golang, Nest.js, Google Cloud Platform, Llama Index, EVM, and Viem"
+    )
+    assert {match.canonical_name for match in matches} == {
+        "Go",
+        "NestJS",
+        "GCP",
+        "LlamaIndex",
+        "EVM",
+        "Viem",
+    }
+    assert classify_category("Cybersecurity Analyst", [], None) == "cybersecurity"
+    assert classify_category("Product Manager", [], None) == "product-management"
+    assert classify_category("Technical Support Engineer", [], None) == "technical-support"
