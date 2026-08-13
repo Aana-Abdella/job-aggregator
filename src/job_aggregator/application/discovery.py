@@ -407,7 +407,7 @@ class JobDiscoveryService:
 
     async def filtered(self, query: JobSearchQuery, *, offset: int = 0) -> SearchPage:
         return await self._repository.search_jobs(
-            replace(query, offset=max(0, offset), limit=self._page_size)
+            replace(query, offset=max(0, offset), limit=max(1, min(query.limit, 20)))
         )
 
     async def job(self, job_id: str, user_id: int | None = None) -> JobView | None:
