@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e '.[dev]'
+      - name: Lint maintained application packages
+        run: >-
+          ruff check
+          src/job_aggregator/application
+          src/job_aggregator/domain
+          src/job_aggregator/infrastructure
+          src/job_aggregator/sources
+          src/job_aggregator/cli.py
+          src/job_aggregator/config.py
+          tests
+      - name: Type check maintained application packages
+        run: >-
+          mypy
+          src/job_aggregator/application
+          src/job_aggregator/domain
+          src/job_aggregator/infrastructure
+          src/job_aggregator/sources
+          src/job_aggregator/cli.py
+          src/job_aggregator/config.py
+      - run: pytest --cov=job_aggregator --cov-report=term-missing
+      - run: python -m compileall -q src migrations
+
+  migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: job_aggregator
+          POSTGRES_USER: job_aggregator
+          POSTGRES_PASSWORD: job_aggregator
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U job_aggregator -d job_aggregator"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://job_aggregator:job_aggregator@localhost:5432/job_aggregator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e '.[dev]'
+      - run: alembic upgrade head
+      - run: alembic downgrade 0002_telegram_product
+      - run: alembic upgrade head
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: job-aggregator:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
