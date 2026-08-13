@@ -7,7 +7,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.responses import JSONResponse
@@ -52,7 +52,10 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         started = time.monotonic()
         supplied = request.headers.get("x-request-id", "")
-        correlation_id = supplied[:64] if supplied and supplied.isascii() else str(uuid.uuid4())
+        try:
+            correlation_id = str(uuid.UUID(supplied))
+        except (ValueError, AttributeError):
+            correlation_id = str(uuid.uuid4())
         request.state.correlation_id = correlation_id
         try:
             response = await call_next(request)
@@ -123,11 +126,11 @@ def _admin_actor(
 
 
 def _discovery(request: Request) -> JobDiscoveryService:
-    return request.app.state.discovery
+    return cast(JobDiscoveryService, request.app.state.discovery)
 
 
 def _operations(request: Request) -> SqlAlchemyOperationsRepository:
-    return request.app.state.operations
+    return cast(SqlAlchemyOperationsRepository, request.app.state.operations)
 
 
 def _job_query(
@@ -231,25 +234,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/search", tags=["jobs"])
     async def jobs(
         service: Annotated[JobDiscoveryService, Depends(_discovery)],
-        q: str | None = Query(default=None, max_length=200),
-        category: list[str] = Query(default=[]),
-        skill: list[str] = Query(default=[]),
-        experience_level: list[str] = Query(default=[]),
-        location: list[str] = Query(default=[]),
-        workplace_type: list[str] = Query(default=[]),
-        employment_type: list[str] = Query(default=[]),
-        offset: int = Query(default=0, ge=0, le=100_000),
-        limit: int = Query(default=20, ge=1, le=20),
+        q: Annotated[str | None, Query(max_length=200)] = None,
+        category: Annotated[list[str] | None, Query()] = None,
+        skill: Annotated[list[str] | None, Query()] = None,
+        experience_level: Annotated[list[str] | None, Query()] = None,
+        location: Annotated[list[str] | None, Query()] = None,
+        workplace_type: Annotated[list[str] | None, Query()] = None,
+        employment_type: Annotated[list[str] | None, Query()] = None,
+        offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
+        limit: Annotated[int, Query(ge=1, le=20)] = 20,
     ) -> dict[str, Any]:
         page = await service.filtered(
             _job_query(
                 q,
-                category,
-                skill,
-                experience_level,
-                location,
-                workplace_type,
-                employment_type,
+                category or [],
+                skill or [],
+                experience_level or [],
+                location or [],
+                workplace_type or [],
+                employment_type or [],
                 offset,
                 limit,
             ),
@@ -273,8 +276,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/skills", tags=["catalog"])
     async def skills(
         repository: Annotated[SqlAlchemyOperationsRepository, Depends(_operations)],
-        q: str | None = Query(default=None, max_length=100),
-        limit: int = Query(default=100, ge=1, le=200),
+        q: Annotated[str | None, Query(max_length=100)] = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 100,
     ) -> Any:
         return await repository.skills(q, limit)
 
@@ -314,11 +317,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def admin_jobs(
         repository: Annotated[SqlAlchemyOperationsRepository, Depends(_operations)],
         _actor: Annotated[str, Depends(_admin_actor)],
-        job_status: str | None = Query(default=None, alias="status", max_length=30),
-        offset: int = Query(default=0, ge=0),
-        limit: int = Query(default=50, ge=1, le=200),
+        job_status: Annotated[str | None, Query(alias="status", max_length=30)] = None,
+        offset: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
     ) -> Any:
         return await repository.admin_jobs(job_status, offset, limit)
+
+    @app.get("/api/admin/sources", tags=["admin"])
+    async def admin_sources(
+        repository: Annotated[SqlAlchemyOperationsRepository, Depends(_operations)],
+        _actor: Annotated[str, Depends(_admin_actor)],
+    ) -> Any:
+        return await repository.sources(include_disabled=True)
 
     @app.patch("/api/admin/sources/{source_key}", tags=["admin"])
     async def update_source(
