@@ -6,6 +6,7 @@ from job_aggregator.domain.intelligence import SKILLS, classify_category, extrac
 from job_aggregator.domain.models import DuplicateDecision, RawJob
 from job_aggregator.domain.normalization import canonicalize_url, parse_salary
 from job_aggregator.domain.policies import ExistingIdentity, detect_duplicate
+from job_aggregator.infrastructure.db.repository import CATEGORIES
 from job_aggregator.infrastructure.telegram import format_job
 
 
@@ -120,6 +121,30 @@ def test_initial_skill_taxonomy_covers_requested_technology_groups() -> None:
         "Foundry",
     }
     assert expected <= {skill.canonical for skill in SKILLS}
+
+
+def test_initial_category_taxonomy_covers_requested_job_fields() -> None:
+    assert {name for _, name in CATEGORIES} == {
+        "Frontend Development",
+        "Backend Development",
+        "Full Stack Development",
+        "Mobile Development",
+        "DevOps",
+        "Cloud",
+        "Cybersecurity",
+        "Data Science",
+        "Machine Learning",
+        "AI",
+        "Blockchain",
+        "Web3",
+        "UI/UX",
+        "QA/Testing",
+        "Product Management",
+        "Technical Support",
+        "Internship",
+        "Freelance",
+        "Other",
+    }
 
 
 def test_skill_aliases_and_initial_category_titles_are_classified() -> None:
