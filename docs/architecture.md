@@ -1,6 +1,6 @@
 # Job Aggregator Telegram Bot - System Architecture
 
-Status: Proposed
+Status: Implemented foundation with documented later-phase target state
 
 ## 1. Scope and architectural position
 
@@ -538,18 +538,22 @@ Do not collect Telegram profile data that is not needed. Define retention and de
 
 ## 6. API architecture
 
-All routes are under `/api/v1`. Public read endpoints use strict rate limits. Protected endpoints use authentication plus role/permission checks. Use cursor pagination for mutable job feeds; reserve offset pagination for small admin lists.
+The implemented compatibility contract uses the originally requested `/api` prefix. A future breaking
+API revision may introduce `/api/v1`, but it must be added deliberately rather than silently changing
+the current clients. Public read endpoints use strict rate limits. Protected endpoints use
+authentication plus role/permission checks. Use cursor pagination for mutable job feeds; reserve
+offset pagination for small admin lists.
 
 ### Public/read API
 
 | Method and path | Purpose |
 |---|---|
-| `GET /api/v1/jobs` | Filter published jobs by category, skill, remote, workplace type, employment type, source, company, and date |
-| `GET /api/v1/jobs/{id}` | Published job detail |
-| `GET /api/v1/search?q=` | Ranked full-text job search with the same filters |
-| `GET /api/v1/categories` | Active category taxonomy and counts |
-| `GET /api/v1/skills` | Skill lookup/autocomplete |
-| `GET /api/v1/sources` | Public enabled source metadata and health summary |
+| `GET /api/jobs` | Filter published jobs by category, skill, remote, workplace type, employment type, source, company, and date |
+| `GET /api/jobs/{id}` | Published job detail |
+| `GET /api/search?q=` | Ranked full-text job search with the same filters |
+| `GET /api/categories` | Active category taxonomy and counts |
+| `GET /api/skills` | Skill lookup/autocomplete |
+| `GET /api/sources` | Public enabled source metadata and health summary |
 
 Example collection parameters:
 
@@ -567,21 +571,21 @@ Responses use `{data, page, meta}` envelopes. Cursors are opaque and encode a st
 
 ### Authenticated user API (later)
 
-- `GET/PATCH /api/v1/users/me`
-- CRUD `/api/v1/subscriptions`
-- `GET/POST/DELETE /api/v1/saved-jobs`
-- `GET /api/v1/users/me/notifications`
+- `GET/PATCH /api/users/me`
+- CRUD `/api/subscriptions`
+- `GET/POST/DELETE /api/saved-jobs`
+- `GET /api/users/me/notifications`
 
 Telegram WebApp authentication, if introduced, must validate Telegram's signed initialization data server-side. Normal browser admin sessions should use OIDC/OAuth2 rather than Telegram identity by default.
 
 ### Admin API (later, designed now)
 
-- `/api/v1/admin/jobs`: review, approve, reject, reprocess, inspect provenance.
-- `/api/v1/admin/sources`: enable/disable, schedule, health, legal-review metadata.
-- `/api/v1/admin/categories` and `/skills`: taxonomy management and aliases.
-- `/api/v1/admin/processing`: failures, dead letters, retry actions.
-- `/api/v1/admin/telegram-channels`: non-secret channel configuration and posting state.
-- `/api/v1/admin/statistics`: collection, processing, deduplication, and publishing metrics.
+- `/api/admin/jobs`: review, approve, reject, reprocess, inspect provenance.
+- `/api/admin/sources`: enable/disable, schedule, health, legal-review metadata.
+- `/api/admin/categories` and `/skills`: taxonomy management and aliases.
+- `/api/admin/processing`: failures, dead letters, retry actions.
+- `/api/admin/telegram-channels`: non-secret channel configuration and posting state.
+- `/api/admin/statistics`: collection, processing, deduplication, and publishing metrics.
 
 Mutating admin requests require authenticated principals, explicit permissions, audit records, CSRF protection for cookie-based sessions, and idempotency keys for retryable commands.
 
