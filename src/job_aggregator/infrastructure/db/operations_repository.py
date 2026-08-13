@@ -159,7 +159,10 @@ class SqlAlchemyOperationsRepository:
             before: str
             if entity_type == "raw_job":
                 record = await session.get(RawJobRecord, identifier, with_for_update=True)
-                if record is None or record.processing_status not in {"failed", "probable_duplicate"}:
+                if record is None or record.processing_status not in {
+                    "failed",
+                    "probable_duplicate",
+                }:
                     return False
                 before = record.processing_status
                 record.processing_status = "staged"
