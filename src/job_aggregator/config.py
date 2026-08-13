@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     log_level: str = "INFO"
+    log_json: bool = True
     database_url: str = (
         "postgresql+asyncpg://job_aggregator:job_aggregator@localhost:5432/job_aggregator"
     )
@@ -57,6 +58,27 @@ class Settings(BaseSettings):
     remotive_min_request_interval_seconds: int = Field(default=900, ge=60)
     scheduler_collection_interval_seconds: int = Field(default=1800, ge=60)
     scheduler_publish_interval_seconds: int = Field(default=15, ge=1)
+    scheduler_alert_interval_seconds: int = Field(default=60, ge=1)
+    publish_delivery_limit: int = Field(default=20, ge=1, le=200)
+
+    @property
+    def is_deployed(self) -> bool:
+        return self.app_env.casefold() in {"production", "staging"}
+
+    def validate_for(self, command: str) -> None:
+        if self.is_deployed:
+            if not self.redis_url:
+                raise ValueError("REDIS_URL is required outside development")
+            if not self.api_admin_token or len(self.api_admin_token) < 32:
+                raise ValueError("API_ADMIN_TOKEN must contain at least 32 characters")
+        if (
+            command in {"bot", "worker"}
+            and not self.telegram_dry_run
+            and not self.telegram_bot_token
+        ):
+            raise ValueError("TELEGRAM_BOT_TOKEN is required for live Telegram delivery")
+        if command == "worker" and not self.telegram_dry_run and not self.telegram_channel_id:
+            raise ValueError("TELEGRAM_CHANNEL_ID is required for live channel delivery")
 
 
 @lru_cache
