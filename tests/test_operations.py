@@ -51,6 +51,7 @@ def test_api_contract_and_production_docs_policy() -> None:
     assert {
         "/health/live",
         "/health/ready",
+        "/metrics",
         "/api/jobs",
         "/api/jobs/{job_id}",
         "/api/search",
@@ -101,6 +102,19 @@ async def test_http_middleware_sets_correlation_id_and_enforces_limit() -> None:
 
     assert limited.status_code == 429
     assert limited.headers["Retry-After"] == "60"
+    metrics = app.state.metrics.render()
+    assert 'route="/resource",status="200"' in metrics
+
+
+def test_api_metrics_bound_dynamic_route_labels() -> None:
+    metrics = ApiMetrics()
+    metrics.observe("GET", f"/api/jobs/{uuid.uuid4()}", 200, 0.125)
+
+    rendered = metrics.render()
+
+    assert 'route="/api/jobs/{job_id}"' in rendered
+    assert "job_aggregator_http_requests_total" in rendered
+    assert "job_aggregator_http_request_duration_seconds_sum" in rendered
 
 
 @pytest.mark.asyncio
