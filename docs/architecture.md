@@ -673,19 +673,23 @@ Avoid a generic `common` package. Shared code should have an explicit owner such
 | API | FastAPI with Pydantic v2 for typed contracts, OpenAPI, and async request handling |
 | ORM/migrations | SQLAlchemy 2.x async + asyncpg + Alembic; explicit repositories and migrations |
 | Database | PostgreSQL 16+, strong constraints, JSONB for provenance, arrays, full-text search, and row locking |
-| Queue | ARQ + Redis for an async-native MVP with retries and scheduled jobs; keep queue behind application ports |
+| Queue | PostgreSQL outboxes, row locks, and leases for the current durable workload; introduce ARQ/Redis behind application ports only when queue throughput or orchestration requires it |
 | Telegram | aiogram 3 for both update handling and Bot API client capabilities |
 | HTTP | httpx with one configured client per source, bounded connection pools, explicit timeouts |
 | Parsing | Source API/RSS first; BeautifulSoup/selectolax for permitted HTML; Playwright only for genuinely rendered content |
-| Reliability | ARQ retry policy plus explicit error classification; bounded exponential backoff with jitter |
+| Reliability | Explicit error classification, durable claim leases, ambiguous-delivery quarantine, and bounded exponential retry delays |
 | Settings | pydantic-settings, environment variables, deployment secret store |
-| Logging/metrics | structlog JSON logs, correlation IDs, OpenTelemetry hooks, Prometheus-compatible metrics, Sentry-compatible error reporting |
-| Testing | pytest, pytest-asyncio, respx, factory fixtures, Testcontainers for PostgreSQL/Redis, snapshot tests for source parsers and Telegram output |
+| Logging/metrics | Standard-library JSON logs, HTTP correlation IDs, and Prometheus-compatible process/API metrics; OpenTelemetry and external error reporting remain deployment extensions |
+| Testing | pytest, pytest-asyncio, respx, migration checks, API middleware tests, and fixture-based domain/Telegram tests; containerized database integration coverage should continue to expand |
 | Quality | Ruff for lint/format, mypy strict-enough project config, pre-commit, coverage thresholds |
-| Packaging | `pyproject.toml` with a committed lock file; one application image with selectable entrypoint |
+| Packaging | `pyproject.toml` plus one multi-stage, non-root application image with selectable entrypoint; add a reproducible lock artifact before dependency promotion is automated |
 | Delivery | Docker multi-stage non-root image, Docker Compose locally, GitHub Actions for checks/build/migration validation |
 
-Why ARQ now: the workload and code are primarily async, and the first release does not need complex workflow orchestration. If multi-step workflows, long-running browser jobs, or strict durable orchestration become dominant, the queue port permits migration to Celery, Dramatiq, or Temporal. Business state remains in PostgreSQL, limiting queue lock-in.
+Why PostgreSQL queues now: collection is low cadence and publishing already needs transactional
+coupling to business state. Database outboxes avoid a second delivery-consistency problem while
+retaining horizontal publisher claims. If multi-step workflows, long-running browser jobs, or much
+higher throughput become dominant, application ports permit migration to ARQ, Dramatiq, Celery, or
+Temporal without moving authoritative business state out of PostgreSQL.
 
 Why not microservices now: a single maintainer gains little from network boundaries, multiple deployment pipelines, schema ownership conflicts, and distributed tracing overhead. Separate processes provide the needed failure and scaling boundaries.
 
