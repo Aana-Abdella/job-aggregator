@@ -11,6 +11,7 @@ from httpx import ASGITransport, AsyncClient
 from job_aggregator.config import Settings
 from job_aggregator.infrastructure import runtime
 from job_aggregator.infrastructure.api import (
+    ApiMetrics,
     CorrelationMiddleware,
     RateLimitMiddleware,
     create_app,
@@ -81,6 +82,7 @@ async def test_http_middleware_sets_correlation_id_and_enforces_limit() -> None:
     app = FastAPI()
     app.state.settings = settings(api_public_rate_limit_per_minute=10)
     app.state.redis = FakeRedis()
+    app.state.metrics = ApiMetrics()
     app.add_middleware(RateLimitMiddleware)
     app.add_middleware(CorrelationMiddleware)
 

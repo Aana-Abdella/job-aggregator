@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import hmac
 import logging
+import threading
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -37,6 +38,52 @@ logger = logging.getLogger(__name__)
 bearer = HTTPBearer(auto_error=False)
 
 
+class ApiMetrics:
+    def __init__(self) -> None:
+        self.started_at = time.monotonic()
+        self._lock = threading.Lock()
+        self._requests: dict[tuple[str, str, int], tuple[int, float]] = {}
+
+    def observe(self, method: str, path: str, status_code: int, duration_seconds: float) -> None:
+        route = self._route_label(path)
+        key = (method, route, status_code)
+        with self._lock:
+            count, duration = self._requests.get(key, (0, 0.0))
+            self._requests[key] = (count + 1, duration + duration_seconds)
+
+    def render(self) -> str:
+        lines = [
+            "# HELP job_aggregator_process_uptime_seconds Process uptime in seconds.",
+            "# TYPE job_aggregator_process_uptime_seconds gauge",
+            f"job_aggregator_process_uptime_seconds {time.monotonic() - self.started_at:.6f}",
+            "# HELP job_aggregator_http_requests_total HTTP requests handled.",
+            "# TYPE job_aggregator_http_requests_total counter",
+            "# HELP job_aggregator_http_request_duration_seconds_sum Total HTTP request duration.",
+            "# TYPE job_aggregator_http_request_duration_seconds_sum counter",
+        ]
+        with self._lock:
+            observations = sorted(self._requests.items())
+        for (method, route, status_code), (count, duration) in observations:
+            labels = f'method="{method}",route="{route}",status="{status_code}"'
+            lines.append(f"job_aggregator_http_requests_total{{{labels}}} {count}")
+            lines.append(
+                f"job_aggregator_http_request_duration_seconds_sum{{{labels}}} {duration:.6f}"
+            )
+        return "\n".join(lines) + "\n"
+
+    @staticmethod
+    def _route_label(path: str) -> str:
+        if path.startswith("/api/jobs/"):
+            return "/api/jobs/{job_id}"
+        if path.startswith("/api/users/"):
+            return "/api/users/{telegram_user_id}"
+        if path.startswith("/api/subscriptions/"):
+            return "/api/subscriptions/{telegram_user_id}"
+        if path.startswith("/api/admin/sources/"):
+            return "/api/admin/sources/{source_key}"
+        return path
+
+
 class SourceUpdate(BaseModel):
     enabled: bool
     reason: str | None = Field(default=None, max_length=500)
@@ -62,7 +109,10 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
         except Exception:
             logger.exception("http_request_failed", extra={"correlation_id": correlation_id})
             raise
+        duration_seconds = time.monotonic() - started
         response.headers["X-Request-ID"] = correlation_id
+        metrics: ApiMetrics = request.app.state.metrics
+        metrics.observe(request.method, request.url.path, response.status_code, duration_seconds)
         logger.info(
             "http_request",
             extra={
@@ -70,7 +120,7 @@ class CorrelationMiddleware(BaseHTTPMiddleware):
                 "method": request.method,
                 "path": request.url.path,
                 "status_code": response.status_code,
-                "duration_ms": round((time.monotonic() - started) * 1000),
+                "duration_ms": round(duration_seconds * 1000),
             },
         )
         return response
@@ -197,6 +247,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = resolved
+    app.state.metrics = ApiMetrics()
     app.add_middleware(RateLimitMiddleware)
     app.add_middleware(CorrelationMiddleware)
 
@@ -227,6 +278,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             status_code=200 if healthy else 503,
             content={"status": "ready" if healthy else "not_ready", "checks": checks},
+        )
+
+    @app.get("/metrics", include_in_schema=False)
+    async def metrics(request: Request) -> Response:
+        collector: ApiMetrics = request.app.state.metrics
+        return Response(
+            content=collector.render(),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
         )
 
     @app.get("/api/jobs", tags=["jobs"])
