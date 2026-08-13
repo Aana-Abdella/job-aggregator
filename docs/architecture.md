@@ -67,7 +67,7 @@ Telegram users ----------------> FastAPI API <---------------- External clients
                              PostgreSQL (truth)
                                     ^
                                     |
-Source scheduler -> Redis/ARQ -> Collector -> Normalizer -> Deduplicator
+Source scheduler -------------> Collector -> Normalizer -> Deduplicator
                                     |              |
                                     v              v
                               Raw job store   AI processor (later)
@@ -82,19 +82,20 @@ Source scheduler -> Redis/ARQ -> Collector -> Normalizer -> Deduplicator
                                            Telegram publisher -> Channel
 ```
 
-Redis is transport and short-lived coordination state. PostgreSQL remains the system of record. Losing Redis may delay work, but must not lose accepted jobs or posting intent.
+PostgreSQL is the system of record and current durable work queue. Redis holds only short-lived,
+expendable API rate-limit counters. Losing Redis cannot lose accepted jobs or posting intent, but
+production API readiness fails until shared throttling is restored.
 
 ### Deployment units
 
 | Process | Responsibility | Can scale independently |
 |---|---|---|
 | `api` | REST endpoints, health/readiness, future admin APIs | Yes |
-| `bot` | Telegram user commands and interactions | Yes, subject to update partitioning |
-| `scheduler` | Creates collection and publishing tasks on schedules | Singleton with a distributed lease |
-| `worker` | Collection, normalization, validation, deduplication | Yes |
-| `publisher` | Claims posting outbox rows and calls Telegram | Yes, with per-channel serialization |
+| `bot` | Telegram user commands and interactions | One replica with current long polling |
+| `scheduler` | Runs bounded collection on a cadence | Singleton until distributed scheduling leases are added |
+| `worker` | Claims posting and notification outboxes and delivers Telegram messages | Yes, through PostgreSQL leases |
 | `postgres` | Durable source of truth | Managed service preferred in production |
-| `redis` | ARQ queue, locks, rate-limit counters, cache | Managed service preferred in production |
+| `redis` | Distributed API rate-limit counters | Managed service preferred in production |
 
 The initial Docker Compose environment can run all processes. Production can deploy the same images as separate containers.
 
