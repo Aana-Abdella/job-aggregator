@@ -183,33 +183,41 @@ async def _run(command: str) -> None:
             )
             print(json.dumps(dataclasses.asdict(summary), indent=2))
         if command in {"publish", "run-once"}:
-            gateway: TelegramGateway
+            one_shot_gateway: TelegramGateway
             if settings.telegram_dry_run:
-                gateway = DryRunTelegramGateway()
+                one_shot_gateway = DryRunTelegramGateway()
             else:
                 if not settings.telegram_bot_token or not settings.telegram_channel_id:
                     raise RuntimeError(
                         "Telegram token and channel ID are required when dry-run is false"
                     )
-                gateway = AiogramTelegramGateway(settings.telegram_bot_token)
+                one_shot_gateway = AiogramTelegramGateway(settings.telegram_bot_token)
             try:
-                print(await publish_outbox(repository, gateway, worker_id=_worker_id("once")))
+                print(
+                    await publish_outbox(
+                        repository,
+                        one_shot_gateway,
+                        worker_id=_worker_id("once"),
+                    )
+                )
             finally:
-                close = getattr(gateway, "close", None)
+                close = getattr(one_shot_gateway, "close", None)
                 if close:
                     await close()
         if command in {"alerts", "run-once"}:
-            alert_gateway: AlertTelegramGateway
+            one_shot_alert_gateway: AlertTelegramGateway
             if settings.telegram_dry_run:
-                alert_gateway = DryRunAlertTelegramGateway()
+                one_shot_alert_gateway = DryRunAlertTelegramGateway()
             else:
                 if not settings.telegram_bot_token:
                     raise RuntimeError("Telegram token is required when dry-run is false")
-                alert_gateway = AiogramAlertTelegramGateway(settings.telegram_bot_token)
+                one_shot_alert_gateway = AiogramAlertTelegramGateway(
+                    settings.telegram_bot_token
+                )
             try:
                 result = await AlertDeliveryWorkflow(
                     discovery_repository,
-                    alert_gateway,
+                    one_shot_alert_gateway,
                     worker_id=_worker_id("once"),
                     minimum_interval_minutes=settings.alert_minimum_interval_minutes,
                     max_attempts=settings.alert_max_attempts,
@@ -219,7 +227,7 @@ async def _run(command: str) -> None:
                 )
                 print(json.dumps(dataclasses.asdict(result), indent=2))
             finally:
-                close = getattr(alert_gateway, "close", None)
+                close = getattr(one_shot_alert_gateway, "close", None)
                 if close:
                     await close()
     finally:
