@@ -17,7 +17,7 @@ MESSAGES: dict[str, dict[str, str]] = {
             "/profile: preferences\n"
             "/alerts: job alerts\n"
             "/subscribe &lt;query&gt;: create an alert\n"
-            "/unsubscribe: remove an alert\n"
+            "/unsubscribe: choose an alert to remove\n"
             "/delete_me: erase your profile, saves, and alerts"
         ),
         "no_results": "No matching jobs found. Try a broader keyword or another filter.",

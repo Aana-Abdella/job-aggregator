@@ -19,6 +19,7 @@ from job_aggregator.application.discovery import (
     calculate_match,
     parse_search_query,
 )
+from job_aggregator.infrastructure.bot import BOT_COMMANDS
 from job_aggregator.infrastructure.bot_ui import (
     CallbackPayload,
     callback,
@@ -139,6 +140,26 @@ def test_callback_payloads_are_bounded_and_job_text_escapes_external_content() -
     assert job.apply_url not in text
     keyboard = job_keyboard(job)
     assert keyboard.inline_keyboard[0][0].url == job.apply_url
+
+
+def test_bot_command_menu_covers_the_public_command_contract() -> None:
+    commands = {item.command for item in BOT_COMMANDS}
+    assert {
+        "start",
+        "help",
+        "jobs",
+        "latest",
+        "search",
+        "remote",
+        "frontend",
+        "backend",
+        "fullstack",
+        "devops",
+        "web3",
+        "internship",
+        "subscribe",
+        "unsubscribe",
+    } <= commands
 
 
 def test_quiet_hours_support_overnight_windows_and_invalid_timezones() -> None:

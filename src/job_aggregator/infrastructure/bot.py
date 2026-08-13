@@ -47,6 +47,26 @@ CATEGORY_COMMANDS = {
     "internship": "internship",
 }
 EXPERIENCE_LEVELS = {"internship", "entry", "junior", "mid", "senior", "lead", "principal"}
+BOT_COMMANDS = (
+    BotCommand(command="start", description="Open Job Intelligence"),
+    BotCommand(command="help", description="Show help"),
+    BotCommand(command="jobs", description="Browse latest jobs"),
+    BotCommand(command="latest", description="Browse latest jobs"),
+    BotCommand(command="search", description="Search jobs"),
+    BotCommand(command="remote", description="Browse remote jobs"),
+    BotCommand(command="frontend", description="Browse frontend jobs"),
+    BotCommand(command="backend", description="Browse backend jobs"),
+    BotCommand(command="fullstack", description="Browse full-stack jobs"),
+    BotCommand(command="devops", description="Browse DevOps jobs"),
+    BotCommand(command="web3", description="Browse Web3 jobs"),
+    BotCommand(command="internship", description="Browse internships"),
+    BotCommand(command="subscribe", description="Create a job alert"),
+    BotCommand(command="unsubscribe", description="Remove a job alert"),
+    BotCommand(command="recommendations", description="Personalized matches"),
+    BotCommand(command="saved", description="View saved jobs"),
+    BotCommand(command="profile", description="Manage your profile"),
+    BotCommand(command="alerts", description="Manage job alerts"),
+)
 
 
 def _private_message(message: Message) -> bool:
@@ -189,7 +209,7 @@ def create_router(service: JobDiscoveryService, settings: Settings) -> Router:
             reply_markup=profile_keyboard(profile.remote_only),
         )
 
-    @router.message(Command("alerts"))
+    @router.message(Command("alerts", "unsubscribe"))
     async def alerts_command(message: Message, translator: Translator) -> None:
         if message.from_user is None:
             return
@@ -506,18 +526,7 @@ def create_dispatcher(
 
 
 async def configure_commands(bot: Bot) -> None:
-    await bot.set_my_commands(
-        [
-            BotCommand(command="jobs", description="Browse latest jobs"),
-            BotCommand(command="search", description="Search jobs"),
-            BotCommand(command="remote", description="Browse remote jobs"),
-            BotCommand(command="recommendations", description="Personalized matches"),
-            BotCommand(command="saved", description="View saved jobs"),
-            BotCommand(command="profile", description="Manage your profile"),
-            BotCommand(command="alerts", description="Manage job alerts"),
-            BotCommand(command="help", description="Show help"),
-        ]
-    )
+    await bot.set_my_commands(list(BOT_COMMANDS))
 
 
 async def run_bot(service: JobDiscoveryService, settings: Settings) -> None:
