@@ -159,11 +159,10 @@ def _job_query(
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings or get_settings()
-    if resolved.app_env.casefold() in {"production", "staging"}:
-        if not resolved.api_admin_token or len(resolved.api_admin_token) < 32:
-            raise RuntimeError("API_ADMIN_TOKEN must contain at least 32 characters")
-        if not resolved.redis_url:
-            raise RuntimeError("REDIS_URL is required outside development")
+    try:
+        resolved.validate_for("api")
+    except ValueError as error:
+        raise RuntimeError(str(error)) from error
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
