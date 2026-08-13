@@ -9,12 +9,12 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from job_aggregator.config import Settings
+from job_aggregator.infrastructure import runtime
 from job_aggregator.infrastructure.api import (
     CorrelationMiddleware,
     RateLimitMiddleware,
     create_app,
 )
-from job_aggregator.infrastructure import runtime
 
 
 def settings(**overrides: Any) -> Settings:
