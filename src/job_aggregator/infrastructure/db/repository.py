@@ -31,6 +31,7 @@ from job_aggregator.infrastructure.db.models import (
     JobSkillRecord,
     ProcessingLogRecord,
     RawJobRecord,
+    SkillAliasRecord,
     SkillRecord,
     SourceRecord,
     TelegramChannelRecord,
@@ -99,8 +100,24 @@ class SqlAlchemyPipelineRepository:
                     session.add(CategoryRecord(slug=slug, name=name))
             for definition in SKILLS:
                 slug = re.sub(r"[^a-z0-9]+", "-", definition.canonical.casefold()).strip("-")
-                if not await session.scalar(select(SkillRecord).where(SkillRecord.slug == slug)):
-                    session.add(SkillRecord(name=definition.canonical, slug=slug))
+                skill = await session.scalar(select(SkillRecord).where(SkillRecord.slug == slug))
+                if skill is None:
+                    skill = SkillRecord(name=definition.canonical, slug=slug)
+                    session.add(skill)
+                    await session.flush()
+                for alias in definition.aliases:
+                    normalized_alias = alias.casefold().strip()
+                    if not await session.scalar(
+                        select(SkillAliasRecord).where(
+                            SkillAliasRecord.normalized_alias == normalized_alias
+                        )
+                    ):
+                        session.add(
+                            SkillAliasRecord(
+                                skill_id=skill.id,
+                                normalized_alias=normalized_alias,
+                            )
+                        )
             if not await session.scalar(select(SourceRecord).where(SourceRecord.key == "remotive")):
                 session.add(
                     SourceRecord(
