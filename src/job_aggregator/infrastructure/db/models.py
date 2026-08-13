@@ -340,6 +340,22 @@ class AIExtractionRecord(Base):
     )
 
 
+class AdminAuditRecord(Base):
+    __tablename__ = "admin_audit_logs"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    actor: Mapped[str] = mapped_column(String(160))
+    action: Mapped[str] = mapped_column(String(100))
+    target_type: Mapped[str] = mapped_column(String(80))
+    target_id: Mapped[str] = mapped_column(String(160))
+    reason: Mapped[str | None] = mapped_column(String(500))
+    correlation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    metadata_json: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()"), index=True
+    )
+
+
 class TelegramUserRecord(Base, TimestampMixin):
     __tablename__ = "telegram_users"
 

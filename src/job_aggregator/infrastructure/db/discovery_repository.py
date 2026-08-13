@@ -3,7 +3,7 @@ from __future__ import annotations
 import dataclasses
 import uuid
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
@@ -294,7 +294,7 @@ class SqlAlchemyJobDiscoveryRepository:
                 .where(*conditions)
             )
             total = int(await session.scalar(count_query) or 0)
-            rank: ColumnElement[Any] = JobRecord.quality_score
+            rank = cast(ColumnElement[Any], JobRecord.quality_score)
             if query.text:
                 term = query.text.casefold()
                 rank = (

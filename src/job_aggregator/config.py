@@ -15,6 +15,12 @@ class Settings(BaseSettings):
         "postgresql+asyncpg://job_aggregator:job_aggregator@localhost:5432/job_aggregator"
     )
     redis_url: str | None = "redis://localhost:6379/0"
+    api_host: str = "0.0.0.0"
+    api_port: int = Field(default=8000, ge=1, le=65535)
+    api_admin_token: str | None = None
+    api_public_rate_limit_per_minute: int = Field(default=120, ge=10, le=10_000)
+    api_admin_rate_limit_per_minute: int = Field(default=60, ge=5, le=1000)
+    api_trusted_proxies: frozenset[str] = frozenset()
     telegram_bot_token: str | None = None
     telegram_channel_id: int | str | None = None
     telegram_dry_run: bool = True
@@ -49,6 +55,8 @@ class Settings(BaseSettings):
     collection_limit: int = Field(default=100, ge=1, le=1000)
     remotive_api_url: str = "https://remotive.com/api/remote-jobs"
     remotive_min_request_interval_seconds: int = Field(default=900, ge=60)
+    scheduler_collection_interval_seconds: int = Field(default=1800, ge=60)
+    scheduler_publish_interval_seconds: int = Field(default=15, ge=1)
 
 
 @lru_cache
