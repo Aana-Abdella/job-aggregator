@@ -1,10 +1,57 @@
+x-app: &app
+  build:
+    context: .
+  image: job-aggregator:local
+  restart: unless-stopped
+  init: true
+  environment: &app-environment
+    APP_ENV: ${APP_ENV:-development}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    LOG_JSON: ${LOG_JSON:-true}
+    DATABASE_URL: postgresql+asyncpg://job_aggregator:${POSTGRES_PASSWORD:-job_aggregator}@postgres:5432/job_aggregator
+    REDIS_URL: redis://redis:6379/0
+    API_ADMIN_TOKEN: ${API_ADMIN_TOKEN:-}
+    API_PUBLIC_RATE_LIMIT_PER_MINUTE: ${API_PUBLIC_RATE_LIMIT_PER_MINUTE:-120}
+    API_ADMIN_RATE_LIMIT_PER_MINUTE: ${API_ADMIN_RATE_LIMIT_PER_MINUTE:-60}
+    API_TRUSTED_PROXIES: ${API_TRUSTED_PROXIES:-[]}
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    TELEGRAM_CHANNEL_ID: ${TELEGRAM_CHANNEL_ID:-}
+    TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+    TELEGRAM_ADMIN_USER_IDS: ${TELEGRAM_ADMIN_USER_IDS:-[]}
+    TELEGRAM_DRY_RUN: ${TELEGRAM_DRY_RUN:-true}
+    BOT_SEARCH_PAGE_SIZE: ${BOT_SEARCH_PAGE_SIZE:-5}
+    BOT_RATE_LIMIT_PER_MINUTE: ${BOT_RATE_LIMIT_PER_MINUTE:-30}
+    BOT_SEARCH_RATE_LIMIT_PER_MINUTE: ${BOT_SEARCH_RATE_LIMIT_PER_MINUTE:-10}
+    ALERT_DELIVERY_LIMIT: ${ALERT_DELIVERY_LIMIT:-50}
+    ALERT_LEASE_SECONDS: ${ALERT_LEASE_SECONDS:-120}
+    ALERT_MINIMUM_INTERVAL_MINUTES: ${ALERT_MINIMUM_INTERVAL_MINUTES:-5}
+    ALERT_MAX_ATTEMPTS: ${ALERT_MAX_ATTEMPTS:-5}
+    MINIMUM_QUALITY_SCORE: ${MINIMUM_QUALITY_SCORE:-55}
+    REMOTE_ONLY: ${REMOTE_ONLY:-false}
+    MAX_JOB_AGE_DAYS: ${MAX_JOB_AGE_DAYS:-45}
+    COLLECTION_LIMIT: ${COLLECTION_LIMIT:-100}
+    REMOTIVE_API_URL: ${REMOTIVE_API_URL:-https://remotive.com/api/remote-jobs}
+    REMOTIVE_MIN_REQUEST_INTERVAL_SECONDS: ${REMOTIVE_MIN_REQUEST_INTERVAL_SECONDS:-900}
+    SCHEDULER_COLLECTION_INTERVAL_SECONDS: ${SCHEDULER_COLLECTION_INTERVAL_SECONDS:-1800}
+    SCHEDULER_PUBLISH_INTERVAL_SECONDS: ${SCHEDULER_PUBLISH_INTERVAL_SECONDS:-15}
+    SCHEDULER_ALERT_INTERVAL_SECONDS: ${SCHEDULER_ALERT_INTERVAL_SECONDS:-60}
+    PUBLISH_DELIVERY_LIMIT: ${PUBLISH_DELIVERY_LIMIT:-20}
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+  security_opt:
+    - no-new-privileges:true
+
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: job_aggregator
       POSTGRES_USER: job_aggregator
-      POSTGRES_PASSWORD: job_aggregator
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-job_aggregator}
     ports:
       - "5432:5432"
     healthcheck:
@@ -16,6 +63,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     command: ["redis-server", "--save", "60", "1", "--appendonly", "yes"]
     ports:
       - "6379:6379"
@@ -26,6 +74,52 @@ services:
       retries: 10
     volumes:
       - redis_data:/data
+
+  migrate:
+    build:
+      context: .
+    image: job-aggregator:local
+    entrypoint: ["alembic"]
+    command: ["upgrade", "head"]
+    restart: "no"
+    environment:
+      <<: *app-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    <<: *app
+    command: ["api"]
+    ports:
+      - "${API_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  scheduler:
+    <<: *app
+    command: ["scheduler"]
+
+  worker:
+    <<: *app
+    command: ["worker"]
+
+  bot:
+    <<: *app
+    command: ["bot"]
+    profiles: ["telegram"]
 
 volumes:
   postgres_data:
